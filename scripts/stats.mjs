@@ -130,6 +130,14 @@ export function drawLanguages(langs, when) {
 ${list}</g></svg>\n`;
 }
 
+// The Trueware Download and Optimizer code lives in private repositories that the default token cannot read.
+// Until METRICS_TOKEN is set, their languages (bytes measured from the code, Dec 2026) are added here.
+const TRUEWARE = [
+  { nameWithOwner: 'Trueware Optimizer + Download', languages: { edges: Object.entries({
+    Rust: 818848, JavaScript: 486626, CSS: 177876, HTML: 64676, TypeScript: 57780, NSIS: 37397, PLpgSQL: 28948, PowerShell: 6158,
+  }).map(([name, size]) => ({ size, node: { name } })) } },
+];
+
 async function collect() {
   const base = await gql(`query($login:String!){ user(login:$login){
     contributionsCollection{ contributionYears contributionCalendar{ totalContributions weeks{ contributionDays{ date contributionCount } } } }
@@ -142,10 +150,11 @@ async function collect() {
       { login: LOGIN, from: `${y}-01-01T00:00:00Z`, to: `${y}-12-31T23:59:59Z` });
     commits += d.user.contributionsCollection.totalCommitContributions;
   }
+  const extra = process.env.METRICS_TOKEN ? [] : TRUEWARE;
   const days = cc.contributionCalendar.weeks.flatMap((w) => w.contributionDays);
   return {
-    numbers: { commits, year: cc.contributionCalendar.totalContributions, streak: streaks(days), repos: u.repositories.totalCount },
-    weeks: cc.contributionCalendar.weeks, langs: languages(u.repositories.nodes),
+    numbers: { commits, year: cc.contributionCalendar.totalContributions, streak: streaks(days), repos: u.repositories.totalCount + (extra.length ? 2 : 0) },
+    weeks: cc.contributionCalendar.weeks, langs: languages([...u.repositories.nodes, ...extra]),
   };
 }
 
