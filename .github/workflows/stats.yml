@@ -1,0 +1,41 @@
+# Redraws the numbers, contribution calendar and languages shown in the README. The pictures go to the
+# `stats` branch so the history of main stays untouched.
+name: Estatisticas
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/stats.mjs, .github/workflows/stats.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stats
+  cancel-in-progress: true
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # METRICS_TOKEN (optional) lets private and organization repositories count too.
+      - name: Draw the pictures
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+        run: node scripts/stats.mjs "$RUNNER_TEMP/out"
+
+      - name: Publish on the stats branch
+        run: |
+          git checkout -q --orphan stats-new
+          git rm -rqf .
+          cp "$RUNNER_TEMP"/out/*.svg .
+          git add *.svg
+          git -c user.name="yanghyperx" -c user.email="yanghyperx@users.noreply.github.com" commit -qm "Estatisticas"
+          git push -qf origin stats-new:stats
